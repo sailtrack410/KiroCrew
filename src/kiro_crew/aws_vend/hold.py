@@ -60,7 +60,9 @@ async def _ask_for(event: Any) -> state.Ask:
         ask = state.Ask(digest, "", task, None, "The profile name is not valid.")
     else:
         resolved = await resolve.identity(profile)
-        ask = state.Ask(digest, profile, task, resolved.key, resolved.detail)
+        ask = state.Ask(
+            digest, profile, task, resolved.key, resolved.detail, served=resolved.served
+        )
     return state.note_ask(call_id, ask)
 
 
@@ -78,7 +80,9 @@ async def first_use(event: Any) -> str:
         ask = await _ask_for(event)
         if state.confirmed_in(ask.key):
             return ""
-        event.tool_input = identity.card_text(ask.key, ask.profile, ask.task, ask.detail)
+        event.tool_input = identity.card_text(
+            ask.key, ask.profile, ask.task, ask.detail, served=ask.served
+        )
     except Exception as exc:  # noqa: BLE001 -- held either way
         logger.warning("aws hand-out: first-use card not prepared (%s)", type(exc).__name__)
         try:

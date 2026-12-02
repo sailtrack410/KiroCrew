@@ -176,6 +176,22 @@ def test_a_request_that_did_not_resolve_says_a_yes_gives_nothing():
     assert "Account:" not in text
 
 
+@pytest.mark.asyncio
+async def test_the_card_on_a_host_that_is_not_served_asks_for_no_sign_in(fake_aws, monkeypatch):
+    """A sign-in changes nothing there: the card gives the reason whole and the other step."""
+    unresolved = access_event(profile="missing")
+    await hold.first_use(unresolved)
+    monkeypatch.setattr(resolve, "host_is_served", lambda: False)
+    not_served = access_event(task="another made-up task")
+    await hold.first_use(not_served)
+
+    assert identity.SIGN_IN_STEP in unresolved.tool_input
+    assert identity.OTHER_WAY_STEP not in unresolved.tool_input
+    assert identity.SIGN_IN_STEP not in not_served.tool_input
+    assert identity.OTHER_WAY_STEP in not_served.tool_input
+    assert resolve.NOT_SERVED in not_served.tool_input
+
+
 # -- the resolver -------------------------------------------------------------
 
 
@@ -265,6 +281,7 @@ async def test_a_host_that_is_not_served_resolves_nothing(fake_aws, monkeypatch)
     resolved = await resolve.identity("")
 
     assert resolved.key is None and "does not hand out" in resolved.detail
+    assert resolved.served is False
     assert fake_aws.calls == []
 
 
@@ -343,7 +360,7 @@ async def test_no_approval_is_recorded_for_a_request_that_did_not_resolve(fake_a
     await hold.first_use(event)
 
     assert state.note_approval("s1", event, Owner("s1")) == ""
-    assert state.unresolved_detail({"profile": "missing", "task": event.raw_tool_params["task"]})
+    assert state.unresolved({"profile": "missing", "task": event.raw_tool_params["task"]})
 
 
 @pytest.mark.asyncio
