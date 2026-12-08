@@ -1461,8 +1461,8 @@ async def test_an_agent_that_names_its_sub_agents_is_left_to_its_own_list(agents
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     "entry",
-    ["subagent/slack-agent", "subagent_slack-agent"],
-    ids=["kiro-cli-spelling", "kas-native-id"],
+    ["subagent/slack-agent", "subagent_slack-agent", "subagent/*"],
+    ids=["kiro-cli-spelling", "kas-native-id", "kiro-cli-wildcard"],
 )
 async def test_a_narrowed_agent_naming_only_per_agent_tools_gets_the_wide_deny(agents_dir, entry):
     """A per-agent entry starts a sub-agent as the generic tool does, so a narrowed
@@ -1482,9 +1482,9 @@ async def test_a_narrowed_agent_naming_only_per_agent_tools_gets_the_wide_deny(a
 
 
 @pytest.mark.asyncio
-async def test_a_per_agent_entry_that_names_a_wide_agent_keeps_it(agents_dir):
-    """The file named it on purpose, as it can in ``availableAgents``; the other
-    wide agent, which it did not name, is still denied."""
+async def test_a_per_agent_entry_that_names_a_wide_agent_does_not_spare_it(agents_dir):
+    """The file named it, but a per-agent entry starts sub-agents as the generic
+    tool does, which reaches both wide agents."""
     _write(
         agents_dir,
         _open_delegator(tools=["fs_read", "subagent/general-task-execution"]),
@@ -1493,14 +1493,11 @@ async def test_a_per_agent_entry_that_names_a_wide_agent_keeps_it(agents_dir):
     extras = await _extras()
 
     [parent] = extras.custom_agents
-    denies = _subagent_denies(parent)
-    assert {
-        "capability": "subagent",
-        "match": ["custom-agent-creator"],
-        "effect": "deny",
-    } in denies
-    assert not any("general-task-execution" in (r.get("match") or []) for r in denies)
-    assert "general-task-execution" not in (extras.withheld_credentials_notice or "")
+    assert not mounts_subagent_tool(parent)
+    assert _WIDE_DENY in _subagent_denies(parent)
+    assert "general-task-execution (a built-in agent with more built-in tools" in (
+        extras.withheld_credentials_notice
+    )
 
 
 @pytest.mark.asyncio
